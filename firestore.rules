@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: users
+    // Fields: uid, email, displayName, role (admin, sales, finance)
+    //
+    // Collection: accounts
+    // Fields: name, type (income, expense), parent
+    //
+    // Collection: transactions
+    // Fields: description, amount, date, type (inflow, outflow), status (paid, pending, overdue), categoryId, budgetId
+    //
+    // Collection: appointments
+    // Fields: title, customerId, customerName, date, notes, status (scheduled, completed, cancelled), sellerId
+    //
+    // Collection: budgets
+    // Fields: customerName, date, total, status (pending, approved, rejected), items (array)
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "vpsfranco2025@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isFinance() {
+      return isAuthenticated() && (isAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'finance');
+    }
+
+    function isSales() {
+      return isAuthenticated() && (isAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'sales');
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+             data.uid is string &&
+             data.email is string &&
+             data.role in ['admin', 'sales', 'finance'];
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['description', 'amount', 'date', 'type', 'status']) &&
+             data.description is string && data.description.size() < 500 &&
+             data.amount is number &&
+             data.type in ['inflow', 'outflow'] &&
+             data.status in ['paid', 'pending', 'overdue'];
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll(['title', 'date', 'status', 'sellerId']) &&
+             data.title is string && data.title.size() < 200 &&
+             data.status in ['scheduled', 'completed', 'cancelled'] &&
+             data.sellerId is string;
+    }
+
+    function isValidBudget(data) {
+      return data.keys().hasAll(['customerName', 'date', 'total', 'status']) &&
+             data.customerName is string &&
+             data.total is number &&
+             data.status in ['pending', 'approved', 'rejected'];
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (request.auth.uid == userId || isAdmin()) && isValidUser(request.resource.data);
+      allow update: if isAuthenticated() && (request.auth.uid == userId || isAdmin()) && isValidUser(request.resource.data);
+    }
+
+    match /accounts/{accountId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() || isFinance();
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isFinance()) && isValidTransaction(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isSales()) && isValidAppointment(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /budgets/{budgetId} {
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isSales() || isFinance()) && isValidBudget(request.resource.data);
+      allow delete: if isAdmin();
+    }
+  }
+}

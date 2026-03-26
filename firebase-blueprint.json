@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and role",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "sales", "finance"] }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Chart of accounts entry",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "parent": { "type": "string" }
+      },
+      "required": ["name", "type"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial transaction",
+      "type": "object",
+      "properties": {
+        "description": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "type": { "type": "string", "enum": ["inflow", "outflow"] },
+        "status": { "type": "string", "enum": ["paid", "pending", "overdue"] },
+        "categoryId": { "type": "string" },
+        "budgetId": { "type": "string" }
+      },
+      "required": ["description", "amount", "date", "type", "status"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Sales agenda appointment",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "cancelled"] },
+        "sellerId": { "type": "string" }
+      },
+      "required": ["title", "date", "status", "sellerId"]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "Service budget or proposal",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": { "type": "string" },
+              "quantity": { "type": "number" },
+              "unitPrice": { "type": "number" }
+            }
+          }
+        }
+      },
+      "required": ["customerName", "date", "total", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/accounts/{accountId}": {
+      "schema": "Account",
+      "description": "Chart of accounts"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Financial records"
+    },
+    "/appointments/{appointmentId}": {
+      "schema": "Appointment",
+      "description": "Sales agenda"
+    },
+    "/budgets/{budgetId}": {
+      "schema": "Budget",
+      "description": "Service proposals"
+    }
+  }
+}
